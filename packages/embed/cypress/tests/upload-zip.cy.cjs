@@ -102,6 +102,61 @@ describe('zip upload screens', () => {
     });
   });
 
+  describe('when the Continue button label is tapped twice', () => {
+    beforeEach(() => {
+      // Hold the upload-URL response so the second tap lands while the
+      // first request is still in flight.
+      cy.intercept(
+        {
+          method: 'POST',
+          url: '*upload*',
+        },
+        {
+          delay: 1000,
+          body: {
+            upload_url:
+              'https://smile-uploads-development01.s3.us-west-2.amazonaws.com/videos/212/212-0000060103-0gdzke3mdtlco5k0sdfh6vifzcrd3n/ekyc_smartselfie.zip',
+          },
+        },
+      ).as('slowUploadURL');
+
+      cy.intercept(
+        {
+          method: 'PUT',
+          url: 'https://smile-uploads-development01.s3.us-west-2.amazonaws.com/videos/212/212-0000060103-0gdzke3mdtlco5k0sdfh6vifzcrd3n/ekyc_smartselfie.zip',
+        },
+        {
+          statusCode: 200,
+        },
+      ).as('successfulUpload');
+    });
+
+    ['span', 'svg'].forEach((child) => {
+      it(`should request an upload URL once when the ${child} is tapped twice`, () => {
+        cy.getIFrameBody().find('#id_number').type('12345678901');
+
+        // A tap on the label or icon makes it the event target, not the
+        // button. Two taps in one tick, as a fast double tap does.
+        cy.getIFrameBody()
+          .find(`#submitForm ${child}`)
+          .then(($el) => {
+            const tap = () =>
+              new MouseEvent('click', { bubbles: true, cancelable: true });
+            $el[0].dispatchEvent(tap());
+            $el[0].dispatchEvent(tap());
+          });
+
+        cy.wait('@slowUploadURL');
+
+        cy.wait('@successfulUpload');
+
+        cy.getIFrameBody().find('#complete-screen').should('be.visible');
+
+        cy.get('@slowUploadURL.all').should('have.length', 1);
+      });
+    });
+  });
+
   describe('when the upload URL request is rate limited', () => {
     beforeEach(() => {
       cy.intercept(

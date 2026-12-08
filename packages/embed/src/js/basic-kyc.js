@@ -60,6 +60,10 @@ initIframeSentry('basic-kyc');
   const CompleteScreen = document.querySelector('#complete-screen');
   let disableBackOnFirstScreen = false;
   let skipInputScreen = false;
+  // Set while a submission is in flight. A link is single use, so a second
+  // request (double tap, or a tap on the button's icon) would fail with
+  // "This link has already been used".
+  let isSubmitting = false;
 
   const CloseIframeButtons = document.querySelectorAll('.close-iframe');
 
@@ -513,6 +517,16 @@ initIframeSentry('basic-kyc');
   }
   IDInfoForm.querySelector('#submitForm').addEventListener(
     'click',
+    (event) => {
+      handleFormSubmit(event);
+    },
+    false,
+  );
+
+  // Enter in a field can submit the form natively; send it through the same
+  // guarded handler instead of reloading the page.
+  IDInfoForm.querySelector('form').addEventListener(
+    'submit',
     (event) => {
       handleFormSubmit(event);
     },
@@ -991,13 +1005,19 @@ initIframeSentry('basic-kyc');
     });
   }
 
-  async function handleFormSubmit(event) {
-    if (event && event.target) event.target.disabled = true;
+  function setSubmitting(value) {
+    isSubmitting = value;
+    // Use the button itself, not event.target: a tap on its icon makes the
+    // <svg> the target, which cannot be disabled.
+    IDInfoForm.querySelector('#submitForm').disabled = value;
+  }
 
-    if (event) {
-      event.preventDefault();
-      resetForm();
-    }
+  async function handleFormSubmit(event) {
+    if (event) event.preventDefault();
+    if (isSubmitting) return;
+    setSubmitting(true);
+
+    if (event) resetForm();
 
     const form = IDInfoForm.querySelector('form');
 
@@ -1018,7 +1038,7 @@ initIframeSentry('basic-kyc');
     const isInvalid = validateInputs(payload);
 
     if (isInvalid && (!skipInputScreen || allowsModification(config))) {
-      if (event && event.target) event.target.disabled = false;
+      setSubmitting(false);
       return;
     }
 
@@ -1031,14 +1051,14 @@ initIframeSentry('basic-kyc');
 
     try {
       await submitIdInfoForm();
+      // Stay "submitting": the link is now used.
       complete();
     } catch (error) {
+      setSubmitting(false);
       displayErrorMessage('Something went wrong');
       console.error(
         `SmileIdentity - ${error.name || error.message}: ${error.cause}`,
       );
-    } finally {
-      if (event && event.target) event.target.disabled = false;
     }
   }
 

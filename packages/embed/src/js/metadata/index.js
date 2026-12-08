@@ -207,8 +207,18 @@ const getArchitectureFromWebGPU = async () => {
   }
 };
 
-export const initializeMetadata = async () => {
-  metadata = [];
+const hasMetadataEntry = (name) =>
+  metadata.some((entry) => entry.name === name);
+
+/**
+ * Collects the device and session metadata sent with every upload.
+ * @param {object} [options] - Options.
+ * @param {boolean} [options.reset] - Clear the collected metadata first. The
+ *   `metadata.initialize` listener clears it when the event arrives instead, so
+ *   entries that capture components report after that are kept.
+ */
+export const initializeMetadata = async ({ reset = true } = {}) => {
+  if (reset) metadata = [];
   const hostApplication = `${window.location.protocol}//${window.location.hostname}`;
   addMetadataEntry('host_application', hostApplication);
 
@@ -234,7 +244,10 @@ export const initializeMetadata = async () => {
   addMetadataEntry('browser_name', parsedUserAgent.browser.name);
   addMetadataEntry('browser_version', parsedUserAgent.browser.version);
   addMetadataEntry('fingerprint', await getFingerprint());
-  addMetadataEntry('active_liveness_type', 'smile');
+  // A default only: the selfie capture may already have reported its type.
+  if (!hasMetadataEntry('active_liveness_type')) {
+    addMetadataEntry('active_liveness_type', 'smile');
+  }
   addMetadataEntry('security_policy_version', '0.3.0');
   addMetadataEntry(
     'timezone',
@@ -421,6 +434,11 @@ const debouncedInitializeMetadata = () => {
     return;
   }
 
+  // Clear now, not when the debounce fires: a capture component can report
+  // (for example the liveness version) within those 50ms, and clearing later
+  // would drop it.
+  metadata = [];
+
   initializationTimeout = setTimeout(async () => {
     // check again in case of rapid calls
     if (isInitializing) return;
@@ -428,7 +446,7 @@ const debouncedInitializeMetadata = () => {
     isInitializing = true;
 
     try {
-      await initializeMetadata();
+      await initializeMetadata({ reset: false });
     } catch (error) {
       console.error('Failed to initialize metadata:', error);
     } finally {

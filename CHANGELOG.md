@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Embed: Tapping Continue twice, or tapping its label or arrow icon, no longer sends the ID information twice in Biometric KYC, Enhanced KYC and Basic KYC, and Document Verification submits a capture only once. The second request used to fail with "This link has already been used". Pressing Enter in an ID information field now submits the form instead of reloading the page
+- Embed: Uploads no longer sometimes leave out `active_liveness_version`. The metadata was cleared 50ms after the camera screens started, which could drop the liveness version the selfie capture had just reported
+
 ## [11.7.0] - 2026-11-23
 
 ### Changed

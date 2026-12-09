@@ -77,6 +77,9 @@ window.Sentry = Sentry;
 
   let fileToUpload;
   let uploadURL;
+  // Set while a submission is in flight. A link is single use, so a second
+  // /upload request would fail with "This link has already been used".
+  let isSubmitting = false;
 
   function applyPageTranslations() {
     // Apply translations to all elements with data-i18n attribute
@@ -795,20 +798,25 @@ window.Sentry = Sentry;
 
   async function handleFormSubmit(event) {
     event.preventDefault();
+    // The event comes from <smart-camera-web>, not a button, so there is
+    // nothing to disable; guard with a flag instead.
+    if (isSubmitting) return;
+    isSubmitting = true;
+
     const errorMessage = document.querySelector('.validation-message');
     if (errorMessage) errorMessage.remove();
 
     try {
-      event.target.disabled = true;
       [uploadURL, fileToUpload] = await Promise.all([
         getUploadURL(),
         createZip(),
       ]);
 
+      // Stay "submitting": the link is now used, and the Retry screen
+      // resends through retryUpload.
       uploadZip(fileToUpload, uploadURL);
-      event.target.disabled = false;
     } catch (error) {
-      event.target.disabled = false;
+      isSubmitting = false;
       setActiveScreen(UploadFailureScreen);
       console.error(
         `SmileIdentity - ${error.name || error.message}: ${error.cause}`,

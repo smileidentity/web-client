@@ -25,6 +25,8 @@ describe('enhanced document verification', () => {
 
     cy.visit('/enhanced_document_verification');
 
+    cy.stubIframeCamera();
+
     cy.selectVOTERIDType();
 
     cy.navigateThroughCameraScreens();
@@ -62,12 +64,28 @@ describe('enhanced document verification', () => {
       .find('document-capture#document-capture-front')
       .should('be.visible');
 
+    // The capture button shows once the video stream has loaded; wait for
+    // the camera rather than racing it.
+    cy.getIFrameBody()
+      .find('smart-camera-web')
+      .shadow()
+      .find('document-capture#document-capture-front')
+      .should('have.attr', 'data-camera-ready', 'true');
+
     cy.getIFrameBody()
       .find('smart-camera-web')
       .shadow()
       .find('document-capture#document-capture-front')
       .shadow()
-      .find('#capture-id-image', { timeout: 15000 })
+      .find('#loader')
+      .should('have.prop', 'hidden', true);
+
+    cy.getIFrameBody()
+      .find('smart-camera-web')
+      .shadow()
+      .find('document-capture#document-capture-front')
+      .shadow()
+      .find('#capture-id-image')
       .should('be.visible')
       .click();
 
